@@ -2,6 +2,8 @@
 
 A simple and user-friendly expense management web application built for students to track their income, daily expenses, and monthly budgets.
 
+> **Repository status:** Documentation only for now. The application source files are not yet available in this repository. The features and setup below describe the intended local project; cloning this repository alone will not run the application.
+
 ## 📌 About the Project
 
 Student Expense Manager helps students manage their money efficiently. Users can record income and expenses, set monthly budgets, view spending patterns, and export transaction records as CSV files.
@@ -69,10 +71,10 @@ py --version
 ### 2. Clone the Repository
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/student-expense-manager.git
+git clone https://github.com/pawan-kr-pandit/student-expense-manager.git
 ```
 
-Replace `YOUR-USERNAME` with your GitHub username.
+Complete source files must be uploaded before following the remaining setup steps.
 
 ### 3. Open the Project Folder
 
@@ -158,7 +160,7 @@ B.Tech Computer Science and Engineering Student
 
 ## 📄 License
 
-No open-source license has been added yet. All rights are reserved by the copyright holder unless a license is added.
+This repository is licensed under the [MIT License](LICENSE).
 
 ---
 

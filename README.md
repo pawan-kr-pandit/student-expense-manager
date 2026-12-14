@@ -2,6 +2,8 @@
 
 A local budgeting app for students, built with Python, Flask, SQLite and Chart.js. Track income, spending and monthly budgets in Indian rupees.
 
+![Monthly dashboard with fictional student transactions](preview.jpg)
+
 ## How it works
 
 Choose a month, set a spending budget and record income or expenses. The dashboard keeps two numbers separate.

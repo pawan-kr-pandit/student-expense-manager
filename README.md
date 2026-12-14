@@ -1,169 +1,62 @@
-# 💰 Student Expense Manager
+# Student Expense Manager
 
-A simple and user-friendly expense management web application built for students to track their income, daily expenses, and monthly budgets.
+A local budgeting app for students, built with Python, Flask, SQLite and Chart.js. Track income, spending and monthly budgets in Indian rupees.
 
-> **Repository status:** Documentation only for now. The application source files are not yet available in this repository. The features and setup below describe the intended local project; cloning this repository alone will not run the application.
+## How it works
 
-## 📌 About the Project
+Choose a month, set a spending budget and record income or expenses. The dashboard keeps two numbers separate.
 
-Student Expense Manager helps students manage their money efficiently. Users can record income and expenses, set monthly budgets, view spending patterns, and export transaction records as CSV files.
+| Example | Calculation | Result |
+| --- | --- | --- |
+| Remaining balance | ₹1,000 income − ₹250 spent | ₹750 |
+| Budget left | ₹600 budget − ₹250 spent | ₹350 |
 
-The application is built using Python, Flask, SQLite, HTML, CSS, and JavaScript.
+- Add dated transactions with a category and optional notes.
+- Review expenses by category in a doughnut chart.
+- View the eight most recent transactions for a month and delete incorrect entries.
+- Export the entire selected month as a CSV file, including older transactions.
 
-## ✨ Features
+## Run on Windows 11
 
-- 📊 **Dashboard:** View total income, total expenses, and remaining balance.
-- 💵 **Income Management:** Record pocket money, salary, or other income.
-- 🧾 **Expense Tracking:** Add and delete daily expenses.
-- 🏷️ **Categories:** Organize expenses into Food, Rent, Travel, Education, Shopping, and more.
-- 🎯 **Monthly Budget:** Set a monthly spending limit and track budget usage.
-- 📈 **Expense Charts:** Visualize category-wise spending.
-- 📥 **CSV Export:** Download monthly transaction records.
-- 💾 **Data Storage:** Save transactions locally using SQLite.
-- 📱 **Responsive Design:** Use the dashboard on desktop and mobile browsers.
+Install Python 3.10 or newer and Git. Open PowerShell and run the following commands.
 
-## 🛠️ Technologies Used
-
-| Technology | Purpose |
-|---|---|
-| Python | Backend programming |
-| Flask | Web application framework |
-| SQLite | Database |
-| HTML5 | Web page structure |
-| CSS3 | Styling and responsive layout |
-| JavaScript | Interactive features |
-| Chart.js | Expense visualization |
-
-## 📂 Project Structure
-
-```text
-student-expense-manager/
-│
-├── app.py
-├── requirements.txt
-├── README.md
-├── .gitignore
-│
-├── templates/
-│   ├── base.html
-│   └── index.html
-│
-└── static/
-    └── style.css
-```
-
-The `expenses.db` database file is created automatically when the application runs for the first time.
-
-## ⚙️ Installation and Setup
-
-### 1. Install Python
-
-Download Python 3.10 or newer from:
-
-https://www.python.org/downloads/
-
-Verify the installation:
-
-```bash
-py --version
-```
-
-### 2. Clone the Repository
-
-```bash
+```powershell
 git clone https://github.com/pawan-kr-pandit/student-expense-manager.git
-```
-
-Complete source files must be uploaded before following the remaining setup steps.
-
-### 3. Open the Project Folder
-
-```bash
 cd student-expense-manager
-```
-
-### 4. Create a Virtual Environment
-
-```bash
 py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe app.py
 ```
 
-### 5. Activate the Virtual Environment
+If you downloaded a ZIP, extract it and open PowerShell in the folder containing `app.py` and `requirements.txt`. Start at the third command.
 
-For Windows PowerShell:
+Open [the dashboard](http://127.0.0.1:5000/) in your browser. Press Ctrl+C to stop the server. To restart later, open the same folder and run only the last command. Virtual environment activation is optional.
+
+Chart.js loads from a CDN, so the chart requires internet access unless cached. SQLite creates `expenses.db` in the working directory on the first request.
+
+## Project files
+
+| File | Purpose |
+| --- | --- |
+| [app.py](app.py) | Flask routes, input validation, database tables and CSV export |
+| [templates/base.html](templates/base.html) | Shared page layout and chart dependency |
+| [templates/index.html](templates/index.html) | Dashboard, forms and chart configuration |
+| [static/style.css](static/style.css) | Dashboard styles |
+| [requirements.txt](requirements.txt) | Python dependency |
+| [test_app.py](test_app.py) | Automated tests using a temporary SQLite database |
+
+## Run the tests
 
 ```powershell
-.\.venv\Scripts\Activate.ps1
+.\.venv\Scripts\python.exe -m unittest -v
 ```
 
-If PowerShell blocks script execution, run this temporary policy command and try activation again:
+The tests cover monthly totals, budget calculations, month filtering, the eight-entry display limit, CSV export, deletion and invalid amounts.
 
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-```
+## Data and limitations
 
-### 6. Install Dependencies
+This is a single-user learning project for local use. It has no login or CSRF protection. Keep the server on your own computer. Keep database files and CSV exports private. Back up the database before moving the project or replacing local files.
 
-```bash
-python -m pip install -r requirements.txt
-```
+## Author
 
-### 7. Run the Application
-
-```bash
-python app.py
-```
-
-Open the following address in your browser:
-
-http://127.0.0.1:5000
-
-## 🚀 How to Use
-
-1. Open the dashboard in your browser.
-2. Select the month you want to manage.
-3. Add your income and expenses.
-4. Choose the appropriate expense category.
-5. Set your monthly budget.
-6. Review your balance and expense charts.
-7. Export your monthly transactions as a CSV file.
-
-## 🔒 Data and Privacy
-
-- Transaction records are stored in a local SQLite database.
-- The application does not currently include user login or multi-user account support.
-- Do not upload your personal database or financial records to a public repository.
-- The current project is intended for local use and educational purposes.
-
-## 🎯 Project Objectives
-
-- Learn full-stack web development.
-- Understand Python Flask and database integration.
-- Practice CRUD operations and data visualization.
-- Develop better personal budgeting habits.
-- Build a practical project for a college portfolio.
-
-## 🔮 Future Improvements
-
-- User registration and login.
-- Edit existing transactions.
-- Download reports in PDF format.
-- Advanced monthly analytics.
-- Savings goals and notifications.
-- Secure multi-user support.
-
-## 👨‍💻 Author
-
-**Pawan**
-
-B.Tech Computer Science and Engineering Student
-
-## 📄 License
-
-This repository is licensed under the [MIT License](LICENSE).
-
----
-
-⭐ If you find this project useful, consider giving the repository a star on GitHub.
-
-**Built with ❤️ for smarter student money management.**
+[Pawan Kr. Pandit](https://github.com/pawan-kr-pandit) · [License](LICENSE)

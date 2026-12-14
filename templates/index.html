@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}Dashboard | Student Expense Manager{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <p class="eyebrow">YOUR MONEY, AT A GLANCE</p>
+    <h1>Dashboard</h1>
+    <p class="muted">Track your monthly money without the guesswork.</p>
+  </div>
+  <form class="month-picker" method="get" action="{{ url_for('dashboard') }}">
+    <label for="month">Select month</label>
+    <input id="month" type="month" name="month" value="{{ month }}" required>
+    <button class="button button-dark" type="submit">View</button>
+  </form>
+</section>
+
+<section class="stats-grid">
+  <article class="stat-card balance-card">
+    <div class="stat-top"><span>Remaining balance</span><span class="stat-icon">₹</span></div>
+    <p class="stat-value">₹{{ '%.2f'|format(balance) }}</p>
+    <p class="stat-note">Income minus expenses</p>
+  </article>
+  <article class="stat-card">
+    <div class="stat-top"><span>Total income</span><span class="stat-icon green">↗</span></div>
+    <p class="stat-value">₹{{ '%.2f'|format(income) }}</p>
+    <p class="stat-note">Money received this month</p>
+  </article>
+  <article class="stat-card">
+    <div class="stat-top"><span>Total expenses</span><span class="stat-icon red">↘</span></div>
+    <p class="stat-value">₹{{ '%.2f'|format(expenses) }}</p>
+    <p class="stat-note">Money spent this month</p>
+  </article>
+  <article class="stat-card">
+    <div class="stat-top"><span>Budget left</span><span class="stat-icon purple">◎</span></div>
+    <p class="stat-value">{% if budget > 0 %}₹{{ '%.2f'|format(budget_left) }}{% else %}Not set{% endif %}</p>
+    <p class="stat-note">{% if budget > 0 %}Of ₹{{ '%.2f'|format(budget) }} monthly budget{% else %}Set a budget below{% endif %}</p>
+  </article>
+</section>
+
+<section class="content-grid">
+  <article class="panel">
+    <div class="panel-heading">
+      <div><p class="eyebrow">KEEP IT UPDATED</p><h2>Add a transaction</h2></div>
+    </div>
+    <form method="post" action="{{ url_for('add_transaction') }}" class="form-grid">
+      <div class="field full">
+        <label>Transaction type</label>
+        <div class="type-toggle">
+          <label><input type="radio" name="kind" value="expense" checked><span>Expense</span></label>
+          <label><input type="radio" name="kind" value="income"><span>Income</span></label>
+        </div>
+      </div>
+      <div class="field full">
+        <label for="title">Title</label>
+        <input id="title" name="title" maxlength="80" placeholder="e.g. Monthly groceries" required>
+      </div>
+      <div class="field">
+        <label for="amount">Amount (₹)</label>
+        <input id="amount" name="amount" type="number" min="0.01" max="1000000000" step="0.01" placeholder="250.00" required>
+      </div>
+      <div class="field">
+        <label for="category">Category</label>
+        <select id="category" name="category" required>
+          {% for category in categories %}<option value="{{ category }}">{{ category }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field full">
+        <label for="txn_date">Date</label>
+        <input id="txn_date" name="txn_date" type="date" value="{{ month }}-01" required>
+      </div>
+      <div class="field full">
+        <label for="notes">Notes <span class="optional">(optional)</span></label>
+        <input id="notes" name="notes" maxlength="250" placeholder="Any extra details">
+      </div>
+      <button class="button button-primary full" type="submit">+ Add transaction</button>
+    </form>
+  </article>
+
+  <article class="panel">
+    <div class="panel-heading">
+      <div><p class="eyebrow">SPENDING BREAKDOWN</p><h2>Expenses by category</h2></div>
+    </div>
+    {% if category_rows %}
+      <div class="chart-wrap"><canvas id="expenseChart" aria-label="Expenses by category chart"></canvas></div>
+      <div class="category-list">
+        {% for item in category_rows %}
+          <div class="category-row"><span><i class="dot"></i>{{ item.category }}</span><strong>₹{{ '%.2f'|format(item.total) }}</strong></div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-chart"><div class="empty-icon">◔</div><h3>No expenses yet</h3><p>Add an expense to see your spending chart.</p></div>
+    {% endif %}
+    <div class="budget-box">
+      <h3>Monthly budget</h3>
+      <form method="post" action="{{ url_for('set_budget') }}" class="budget-form">
+        <input type="hidden" name="month" value="{{ month }}">
+        <label class="sr-only" for="budget-amount">Monthly budget in rupees</label>
+        <span class="rupee-prefix">₹</span>
+        <input id="budget-amount" name="amount" type="number" min="0" max="1000000000" step="0.01" value="{{ '%.2f'|format(budget) if budget else '' }}" placeholder="Set monthly limit" required>
+        <button class="button button-dark" type="submit">Save</button>
+      </form>
+      {% if budget > 0 %}
+        {% set percentage = (expenses / budget * 100) %}
+        <div class="progress-track"><div class="progress-fill {% if percentage >= 100 %}over{% elif percentage >= 80 %}near{% endif %}" style="width: {{ [percentage, 100]|min }}%"></div></div>
+        <p class="budget-hint">{% if percentage >= 100 %}Budget exceeded. Review your spending.{% elif percentage >= 80 %}You have used {{ '%.0f'|format(percentage) }}% of your budget.{% else %}{{ '%.0f'|format(percentage) }}% of your budget used.{% endif %}</p>
+      {% endif %}
+    </div>
+  </article>
+</section>
+
+<section class="panel transactions-panel">
+  <div class="panel-heading transaction-heading">
+    <div><p class="eyebrow">YOUR RECORDS</p><h2>Recent transactions</h2></div>
+    <a class="button button-outline" href="{{ url_for('export_csv', month=month) }}">↓ Export CSV</a>
+  </div>
+  {% if transactions %}
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Transaction</th><th>Category</th><th>Date</th><th>Amount</th><th>Action</th></tr></thead>
+        <tbody>
+        {% for txn in transactions %}
+          <tr>
+            <td><div class="transaction-title">{{ txn.title }}</div>{% if txn.notes %}<div class="transaction-notes">{{ txn.notes }}</div>{% endif %}</td>
+            <td><span class="category-pill">{{ txn.category }}</span></td>
+            <td>{{ txn.txn_date }}</td>
+            <td class="amount {{ 'positive' if txn.kind == 'income' else 'negative' }}">{{ '+' if txn.kind == 'income' else '−' }}₹{{ '%.2f'|format(txn.amount) }}</td>
+            <td><form method="post" action="{{ url_for('delete_transaction', transaction_id=txn.id) }}" onsubmit="return confirm('Delete this transaction?');"><button class="delete-button" type="submit" aria-label="Delete {{ txn.title }}">Delete</button></form></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="table-footnote">Showing up to 8 most recent transactions for {{ month }}. Export CSV to download all transactions for this month.</p>
+  {% else %}
+    <div class="empty-state"><div class="empty-icon">＋</div><h3>No transactions for this month</h3><p>Add your first income or expense using the form above.</p></div>
+  {% endif %}
+</section>
+{% endblock %}
+{% block scripts %}
+{% if category_rows %}
+<script>
+  const chartLabels = {{ category_rows | map(attribute='category') | list | tojson }};
+  const chartValues = {{ category_rows | map(attribute='total') | list | tojson }};
+  const chartCanvas = document.getElementById('expenseChart');
+  if (chartCanvas && window.Chart) {
+    new Chart(chartCanvas, {
+      type: 'doughnut',
+      data: { labels: chartLabels, datasets: [{ data: chartValues, borderWidth: 0, hoverOffset: 5 }] },
+      options: {
+        responsive: true, maintainAspectRatio: false, cutout: '68%',
+        plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, padding: 18 } },
+          tooltip: { callbacks: { label: (context) => ` ${context.label}: ₹${Number(context.raw).toFixed(2)}` } } }
+      }
+    });
+  }
+</script>
+{% endif %}
+{% endblock %}

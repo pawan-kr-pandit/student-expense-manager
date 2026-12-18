@@ -1,116 +1,240 @@
-import secrets
-from datetime import date, datetime
-from decimal import Decimal, InvalidOperation
 import csv
 import io
+import os
+import re
+import secrets
 import sqlite3
-from flask import Flask, render_template, request, redirect, url_for, flash, Response, g
+from contextlib import closing
+from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
 
+import click
+import sqlalchemy as sa
+from dotenv import load_dotenv
+from flask import (
+    Flask,
+    render_template,
+    request,
+    redirect,
+    url_for,
+    flash,
+    Response,
+    g,
+    session,
+)
+from flask_wtf.csrf import CSRFProtect
+from werkzeug.security import generate_password_hash, check_password_hash
+from werkzeug.middleware.proxy_fix import ProxyFix
+from storage import make_engine, schema, users, entries, budgets, save_budget
+
+load_dotenv()
 app = Flask(__name__)
-app.config["SECRET_KEY"] = secrets.token_hex(32)
-DATABASE = "expenses.db"
+production = os.getenv("APP_ENV") == "production" or bool(os.getenv("RENDER"))
+url = os.getenv("DATABASE_URL", "")
+key = os.getenv("SECRET_KEY", "")
+if production and (
+    len(key) < 32
+    or not url.startswith(("postgres://", "postgresql://", "postgresql+psycopg://"))
+):
+    raise RuntimeError(
+        "Production requires PostgreSQL DATABASE_URL and a random SECRET_KEY of at least 32 characters"
+    )
+if os.getenv("RENDER"):
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1)
+app.config.update(
+    SECRET_KEY=key or secrets.token_hex(32),
+    SESSION_COOKIE_SECURE=production,
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    MAX_CONTENT_LENGTH=65536,
+)
+engine = make_engine(url, app.instance_path)
+CSRFProtect(app)
+CATEGORIES = [
+    "Food",
+    "Rent",
+    "Travel",
+    "Education",
+    "Shopping",
+    "Bills",
+    "Health",
+    "Entertainment",
+    "Other",
+]
 
-CATEGORIES = ["Food", "Rent", "Travel", "Education", "Shopping", "Bills", "Health", "Entertainment", "Other"]
 
-
-def get_db():
-    if "db" not in g:
-        g.db = sqlite3.connect(DATABASE)
-        g.db.row_factory = sqlite3.Row
-        g.db.execute("PRAGMA foreign_keys = ON")
-    return g.db
-
-
-@app.teardown_appcontext
-def close_db(_error):
-    db = g.pop("db", None)
-    if db is not None:
-        db.close()
-
-
+@app.cli.command("init-db")
 def init_db():
-    db = get_db()
-    db.executescript("""
-        CREATE TABLE IF NOT EXISTS transactions (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            kind TEXT NOT NULL CHECK(kind IN ('income', 'expense')),
-            title TEXT NOT NULL,
-            category TEXT NOT NULL,
-            amount REAL NOT NULL CHECK(amount > 0),
-            txn_date TEXT NOT NULL,
-            notes TEXT DEFAULT ''
-        );
-        CREATE TABLE IF NOT EXISTS budgets (
-            month TEXT PRIMARY KEY,
-            amount REAL NOT NULL CHECK(amount >= 0)
-        );
-    """)
-    db.commit()
+    schema.create_all(engine)
+    click.echo("Database ready.")
+
+
+@app.before_request
+def authenticate():
+    if request.endpoint in (None, "static", "login", "signup"):
+        return
+    uid = session.get("uid")
+    if uid is not None:
+        with engine.connect() as conn:
+            g.user = conn.execute(
+                sa.select(users.c.id, users.c.email).where(users.c.id == uid)
+            ).first()
+        if g.user:
+            return
+    session.clear()
+    return redirect(url_for("login"))
+
+
+@app.after_request
+def private(response):
+    if request.endpoint != "static":
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.route("/signup", methods=["GET", "POST"], endpoint="signup")
+@app.route("/login", methods=["GET", "POST"], endpoint="login")
+def account():
+    signup = request.endpoint == "signup"
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+        if len(email) > 254 or not re.fullmatch(
+            r"[^@\s\x00]+@[^@\s\x00]+\.[^@\s\x00]+", email
+        ):
+            flash("Enter a valid email address.", "error")
+        elif signup and not 10 <= len(password) <= 128:
+            flash("Use 10 to 128 characters for your password.", "error")
+        elif signup and password != request.form.get("confirm"):
+            flash("Passwords do not match.", "error")
+        else:
+            uid = None
+            if signup:
+                digest = generate_password_hash(password)
+                try:
+                    with engine.begin() as conn:
+                        uid = conn.execute(
+                            users.insert().values(email=email, password_hash=digest)
+                        ).inserted_primary_key[0]
+                except sa.exc.IntegrityError:
+                    flash("This email is already registered. Please sign in.", "error")
+            else:
+                with engine.connect() as conn:
+                    user = conn.execute(
+                        sa.select(users).where(users.c.email == email)
+                    ).first()
+                if (
+                    user
+                    and len(password) <= 128
+                    and check_password_hash(user.password_hash, password)
+                ):
+                    uid = user.id
+                else:
+                    flash("Incorrect email or password.", "error")
+            if uid is not None:
+                session.clear()
+                session["uid"] = uid
+                return redirect(url_for("dashboard"))
+    return render_template("account.html", signup=signup)
+
+
+@app.post("/logout")
+def logout():
+    session.clear()
+    return redirect(url_for("login"))
 
 
 def current_month():
     return date.today().strftime("%Y-%m")
 
 
-def parse_amount(raw):
+def valid_month(month):
     try:
-        amount = Decimal(raw)
-        if not amount.is_finite() or amount <= 0 or amount > Decimal("1000000000"):
+        return (
+            len(month) == 7
+            and date.fromisoformat(month + "-01").isoformat()[:7] == month
+        )
+    except ValueError:
+        return False
+
+
+def parse_amount(raw, allow_zero=False):
+    try:
+        if not re.fullmatch(r"[0-9]{1,10}(?:\.[0-9]{1,2})?", raw):
             return None
-        return float(amount.quantize(Decimal("0.01"))) or None
-    except (InvalidOperation, TypeError, ValueError):
-        return None
+        value = Decimal(raw)
+        if value <= 1000000000 and (allow_zero or value > 0):
+            return value
+    except (InvalidOperation, TypeError):
+        pass
+    return None
 
 
-@app.before_request
-def setup_database():
-    init_db()
+def month_rows():
+    month = request.args.get("month", "")
+    if not valid_month(month):
+        month = current_month()
+    query = sa.select(entries).where(
+        entries.c.user_id == g.user.id,
+        entries.c.txn_date.between(month + "-01", month + "-31"),
+    )
+    return month, query
 
 
 @app.get("/")
 def dashboard():
-    db = get_db()
-    month = request.args.get("month", current_month())
-    try:
-        datetime.strptime(month, "%Y-%m")
-    except ValueError:
-        month = current_month()
-
-    rows = db.execute(
-        "SELECT * FROM transactions WHERE substr(txn_date, 1, 7) = ? ORDER BY txn_date DESC, id DESC",
-        (month,)
-    ).fetchall()
-
-    income = sum(row["amount"] for row in rows if row["kind"] == "income")
-    expenses = sum(row["amount"] for row in rows if row["kind"] == "expense")
-    budget_row = db.execute("SELECT amount FROM budgets WHERE month = ?", (month,)).fetchone()
-    budget = budget_row["amount"] if budget_row else 0
-    category_rows = db.execute(
-        """SELECT category, ROUND(SUM(amount), 2) AS total
-           FROM transactions WHERE kind='expense' AND substr(txn_date, 1, 7)=?
-           GROUP BY category ORDER BY total DESC""", (month,)
-    ).fetchall()
-    recent = rows[:8]
+    month, query = month_rows()
+    with engine.connect() as conn:
+        rows = conn.execute(
+            query.order_by(entries.c.txn_date.desc(), entries.c.id.desc())
+        ).all()
+        budget = (
+            conn.scalar(
+                sa.select(budgets.c.amount).where(
+                    budgets.c.user_id == g.user.id, budgets.c.month == month
+                )
+            )
+            or 0
+        )
+    income = expenses = 0
+    totals = {}
+    for row in rows:
+        if row.kind == "income":
+            income += row.amount
+        else:
+            expenses += row.amount
+            totals[row.category] = totals.get(row.category, 0) + row.amount
+    categories = [
+        dict(category=k, total=float(v))
+        for k, v in sorted(totals.items(), key=lambda item: -item[1])
+    ]
     return render_template(
-        "index.html", month=month, transactions=recent, income=income,
-        expenses=expenses, balance=income-expenses, budget=budget,
-        budget_left=budget-expenses, category_rows=category_rows,
-        categories=CATEGORIES
+        "index.html",
+        month=month,
+        transactions=rows[:8],
+        income=income,
+        expenses=expenses,
+        balance=income - expenses,
+        budget=budget,
+        budget_left=budget - expenses,
+        category_rows=categories,
+        categories=CATEGORIES,
     )
 
 
 @app.post("/transaction")
 def add_transaction():
     kind = request.form.get("kind", "")
-    title = request.form.get("title", "").strip()
+    title = request.form.get("title", "").replace("\x00", "").strip()
     category = request.form.get("category", "Other")
     amount = parse_amount(request.form.get("amount", ""))
     txn_date = request.form.get("txn_date", "")
-    notes = request.form.get("notes", "").strip()[:250]
+    notes = request.form.get("notes", "").replace("\x00", "").strip()[:250]
 
     try:
         datetime.strptime(txn_date, "%Y-%m-%d")
-        valid_date = True
+        valid_date = len(txn_date) == 10
     except ValueError:
         valid_date = False
 
@@ -125,26 +249,35 @@ def add_transaction():
     elif not valid_date:
         flash("Please choose a valid date.", "error")
     else:
-        db = get_db()
-        db.execute(
-            "INSERT INTO transactions (kind, title, category, amount, txn_date, notes) VALUES (?, ?, ?, ?, ?, ?)",
-            (kind, title, category, amount, txn_date, notes)
-        )
-        db.commit()
+        with engine.begin() as conn:
+            conn.execute(
+                entries.insert().values(
+                    user_id=g.user.id,
+                    kind=kind,
+                    title=title,
+                    category=category,
+                    amount=amount,
+                    txn_date=txn_date,
+                    notes=notes,
+                )
+            )
         flash("Transaction added successfully.", "success")
-    return redirect(url_for("dashboard", month=txn_date[:7] if valid_date else current_month()))
+    return redirect(
+        url_for("dashboard", month=txn_date[:7] if valid_date else current_month())
+    )
 
 
 @app.post("/transaction/<int:transaction_id>/delete")
 def delete_transaction(transaction_id):
-    db = get_db()
-    row = db.execute("SELECT txn_date FROM transactions WHERE id = ?", (transaction_id,)).fetchone()
-    if row:
-        month = row["txn_date"][:7]
-        db.execute("DELETE FROM transactions WHERE id = ?", (transaction_id,))
-        db.commit()
+    with engine.begin() as conn:
+        day = conn.scalar(
+            entries.delete()
+            .where(entries.c.id == transaction_id, entries.c.user_id == g.user.id)
+            .returning(entries.c.txn_date)
+        )
+    if day:
         flash("Transaction deleted.", "success")
-        return redirect(url_for("dashboard", month=month))
+        return redirect(url_for("dashboard", month=day[:7]))
     flash("Transaction not found.", "error")
     return redirect(url_for("dashboard"))
 
@@ -152,47 +285,85 @@ def delete_transaction(transaction_id):
 @app.post("/budget")
 def set_budget():
     month = request.form.get("month", current_month())
-    raw = request.form.get("amount", "")
-    try:
-        datetime.strptime(month, "%Y-%m")
-        amount = Decimal(raw)
-        if not amount.is_finite() or amount < 0 or amount > Decimal("1000000000"):
-            raise ValueError
-    except (ValueError, InvalidOperation, TypeError):
+    amount = parse_amount(request.form.get("amount", ""), True)
+    if not valid_month(month) or amount is None:
         flash("Enter a valid month and budget (zero or more).", "error")
         return redirect(url_for("dashboard"))
-
-    db = get_db()
-    db.execute(
-        "INSERT INTO budgets (month, amount) VALUES (?, ?) ON CONFLICT(month) DO UPDATE SET amount=excluded.amount",
-        (month, float(amount.quantize(Decimal("0.01"))))
-    )
-    db.commit()
+    with engine.begin() as conn:
+        save_budget(conn, g.user.id, month, amount)
     flash("Monthly budget saved.", "success")
     return redirect(url_for("dashboard", month=month))
 
 
+def csv_text(value):
+    return "'" + value if value.lstrip().startswith(("=", "+", "-", "@")) else value
+
+
 @app.get("/export")
 def export_csv():
-    month = request.args.get("month", current_month())
-    try:
-        datetime.strptime(month, "%Y-%m")
-    except ValueError:
-        month = current_month()
-    rows = get_db().execute(
-        "SELECT txn_date, kind, title, category, amount, notes FROM transactions WHERE substr(txn_date,1,7)=? ORDER BY txn_date",
-        (month,)
-    ).fetchall()
+    month, query = month_rows()
+    with engine.connect() as conn:
+        rows = (
+            conn.execute(query.order_by(entries.c.txn_date, entries.c.id))
+            .mappings()
+            .all()
+        )
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow(["Date", "Type", "Title", "Category", "Amount (INR)", "Notes"])
     for row in rows:
-        writer.writerow([row["txn_date"], row["kind"], row["title"], row["category"], f'{row["amount"]:.2f}', row["notes"]])
+        writer.writerow(
+            [
+                row["txn_date"],
+                row["kind"],
+                csv_text(row["title"]),
+                row["category"],
+                f'{row["amount"]:.2f}',
+                csv_text(row["notes"]),
+            ]
+        )
     return Response(
-        "\ufeff" + output.getvalue(), mimetype="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f"attachment; filename=student-expenses-{month}.csv"}
+        "\ufeff" + output.getvalue(),
+        mimetype="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f"attachment; filename=student-expenses-{month}.csv"
+        },
     )
 
 
+@app.cli.command("import-legacy")
+@click.argument("source", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--email", prompt=True)
+@click.password_option(confirmation_prompt=False)
+def import_legacy(source, email, password):
+    """Copy the original single-user SQLite records into an empty account."""
+    with closing(
+        sqlite3.connect(source.resolve().as_uri() + "?mode=ro", uri=True)
+    ) as old, engine.begin() as conn:
+        user = conn.execute(
+            sa.select(users)
+            .where(users.c.email == email.strip().lower())
+            .with_for_update()
+        ).first()
+        if not user or not check_password_hash(user.password_hash, password):
+            raise click.ClickException("Incorrect account or password.")
+        if any(
+            conn.scalar(
+                sa.select(table.c.user_id).where(table.c.user_id == user.id).limit(1)
+            )
+            for table in (entries, budgets)
+        ):
+            raise click.ClickException("Use an empty account to prevent duplicates.")
+        old.row_factory = sqlite3.Row
+        for row in old.execute(
+            "SELECT kind,title,category,amount,txn_date,notes FROM transactions ORDER BY id"
+        ):
+            conn.execute(entries.insert().values(user_id=user.id, **dict(row)))
+        for month, amount in old.execute("SELECT month,amount FROM budgets"):
+            save_budget(conn, user.id, month, amount)
+    click.echo("Import complete.")
+
+
 if __name__ == "__main__":
+    schema.create_all(engine)
     app.run()

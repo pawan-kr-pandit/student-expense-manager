@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: student-expense-manager
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m flask --app app init-db && gunicorn --no-control-socket --bind 0.0.0.0:$PORT app:app
+    healthCheckPath: /login
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false

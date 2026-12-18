@@ -1,10 +1,13 @@
 import csv
 import io
+import os
+import re
+import sqlite3
 import tempfile
 import unittest
+import uuid
 from pathlib import Path
 from unittest.mock import patch
-
 import app
 
 
@@ -12,19 +15,57 @@ class ExpenseTests(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        database = patch.object(app, "DATABASE", str(Path(folder.name) / "test.db"))
-        database.start()
-        self.addCleanup(database.stop)
+        self.folder = Path(folder.name)
+        engine = app.make_engine(os.getenv("TEST_DATABASE_URL"), folder.name)
+        self.addCleanup(engine.dispose)
+        if engine.dialect.name == "postgresql":
+            name = "test_" + uuid.uuid4().hex
+            with engine.begin() as conn:
+                conn.execute(app.sa.schema.CreateSchema(name))
+
+            def cleanup():
+                with engine.begin() as conn:
+                    conn.execute(app.sa.schema.DropSchema(name, cascade=True))
+
+            self.addCleanup(cleanup)
+            engine = engine.execution_options(schema_translate_map={None: name})
+        app.schema.create_all(engine)
+        self.enterContext(patch.object(app, "engine", engine))
+        self.enterContext(patch.dict(app.app.config, TESTING=True))
         self.client = app.app.test_client()
+        self.password = "example-test-password"
+        self.signup("one@example.org")
+
+    def post(self, path, data=None, follow_redirects=True):
+        page = self.client.get("/", follow_redirects=True)
+        token = re.search('name="csrf_token" value="([^"]+)"', page.text)[1]
+        return self.client.post(
+            path,
+            data={**(data or {}), "csrf_token": token},
+            follow_redirects=follow_redirects,
+        )
+
+    def signup(self, email):
+        return self.post(
+            "/signup", dict(email=email, password=self.password, confirm=self.password)
+        )
 
     def add(self, kind, title, amount):
-        return self.client.post("/transaction", data=dict(
-            kind=kind, title=title, amount=amount, category="Food",
-            txn_date="2026-04-05"), follow_redirects=True)
+        return self.post(
+            "/transaction",
+            data=dict(
+                kind=kind,
+                title=title,
+                amount=amount,
+                category="Food",
+                txn_date="2026-04-05",
+            ),
+            follow_redirects=True,
+        )
 
     def test_dashboard_and_budget(self):
         self.assertEqual(self.client.get("/").status_code, 200)
-        self.client.post("/budget", data={"month": "2026-04", "amount": "600"})
+        self.post("/budget", data={"month": "2026-04", "amount": "600"})
         self.add("income", "Allowance", "1000")
         page = self.add("expense", "Lunch", "250").get_data(as_text=True)
         self.assertIn("₹750.00", page)
@@ -39,10 +80,62 @@ class ExpenseTests(unittest.TestCase):
         rows = list(csv.reader(io.StringIO(data)))
         self.assertEqual(len(rows), 10)
         self.assertEqual(rows[1][4], "20.00")
-        page = self.client.post("/transaction/9/delete", follow_redirects=True)
+        page = self.post("/transaction/9/delete", follow_redirects=True)
         self.assertNotIn("Meal 8", page.text)
         self.assertIn("Meal 0", page.text)
 
     def test_invalid_amounts(self):
         for value in ("-1", "0", "0.001", "NaN", "invalid"):
-            self.assertIn("Enter a valid amount", self.add("expense", "Lunch", value).text)
+            self.assertIn(
+                "Enter a valid amount", self.add("expense", "Lunch", value).text
+            )
+
+    def test_account_isolation(self):
+        self.add("expense", "Private meal", "25")
+        self.post("/budget", dict(month="2026-04", amount="500"))
+        self.post("/logout")
+        self.signup("two@example.org")
+        self.post("/budget", dict(month="2026-04", amount="200"))
+        self.add("expense", "Other meal", "45")
+        self.assertIn("Transaction not found", self.post("/transaction/1/delete").text)
+        self.assertNotIn("Private meal", self.client.get("/?month=2026-04").text)
+        self.assertNotIn("Private meal", self.client.get("/export?month=2026-04").text)
+        self.post("/logout")
+        self.post("/login", dict(email="ONE@example.org", password=self.password))
+        page = self.client.get("/?month=2026-04").text
+        self.assertIn("Private meal", page)
+        self.assertIn("₹475.00", page)
+        self.assertNotIn("Other meal", page)
+
+    def test_auth_and_csrf(self):
+        self.assertEqual(self.client.post("/logout").status_code, 400)
+        self.post("/logout")
+        for path in ("/", "/export"):
+            self.assertEqual(self.client.get(path).location, "/login")
+        self.assertIn("already registered", self.signup("ONE@example.org").text)
+        self.assertIn(
+            "Incorrect",
+            self.post(
+                "/login", dict(email="one@example.org", password="incorrect")
+            ).text,
+        )
+        self.assertEqual(self.client.get("/").location, "/login")
+
+    def test_import(self):
+        path = self.folder / "expenses.db"
+        db = sqlite3.connect(path)
+        db.executescript("""
+        CREATE TABLE transactions(id,kind,title,category,amount,txn_date,notes);
+        INSERT INTO transactions VALUES(1,'expense','Old meal','Food',40,'2026-04-01','');
+        CREATE TABLE budgets(month,amount);
+        INSERT INTO budgets VALUES('2026-04',300);
+        """)
+        db.close()
+        args = ["import-legacy", str(path), "--email", "one@example.org"]
+        runner = app.app.test_cli_runner()
+        result = runner.invoke(args=args, input=self.password + "\n")
+        self.assertEqual(result.exit_code, 0, str(result.exception))
+        self.assertIn("₹260.00", self.client.get("/?month=2026-04").text)
+        self.assertNotEqual(
+            runner.invoke(args=args, input=self.password + "\n").exit_code, 0
+        )

@@ -5,12 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Student Expense Manager{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  {% if g.user %}<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>{% endif %}
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="{{ url_for('dashboard') }}"><span class="brand-mark">₹</span> Student Expense Manager</a>
-    <span class="tagline">Spend smart. Save more.</span>
+    {% if g.user %}
+    <form class="account-menu" method="post" action="{{ url_for('logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <span class="tagline">{{ g.user.email }}</span>
+      <button class="button button-outline">Sign out</button>
+    </form>
+    {% endif %}
   </header>
   <main class="container">
     {% with messages = get_flashed_messages(with_categories=true) %}
@@ -24,7 +30,7 @@
     {% endwith %}
     {% block content %}{% endblock %}
   </main>
-  <footer>Made for students · Data stays in your local SQLite database</footer>
+  <footer>Made for students · Amounts in Indian rupees</footer>
   {% block scripts %}{% endblock %}
 </body>
 </html>

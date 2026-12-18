@@ -42,7 +42,7 @@
     <div class="panel-heading">
       <div><p class="eyebrow">KEEP IT UPDATED</p><h2>Add a transaction</h2></div>
     </div>
-    <form method="post" action="{{ url_for('add_transaction') }}" class="form-grid">
+    <form method="post" action="{{ url_for('add_transaction') }}" class="form-grid"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="field full">
         <label>Transaction type</label>
         <div class="type-toggle">
@@ -92,7 +92,7 @@
     {% endif %}
     <div class="budget-box">
       <h3>Monthly budget</h3>
-      <form method="post" action="{{ url_for('set_budget') }}" class="budget-form">
+      <form method="post" action="{{ url_for('set_budget') }}" class="budget-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="month" value="{{ month }}">
         <label class="sr-only" for="budget-amount">Monthly budget in rupees</label>
         <span class="rupee-prefix">₹</span>
@@ -124,7 +124,7 @@
             <td><span class="category-pill">{{ txn.category }}</span></td>
             <td>{{ txn.txn_date }}</td>
             <td class="amount {{ 'positive' if txn.kind == 'income' else 'negative' }}">{{ '+' if txn.kind == 'income' else '−' }}₹{{ '%.2f'|format(txn.amount) }}</td>
-            <td><form method="post" action="{{ url_for('delete_transaction', transaction_id=txn.id) }}" onsubmit="return confirm('Delete this transaction?');"><button class="delete-button" type="submit" aria-label="Delete {{ txn.title }}">Delete</button></form></td>
+            <td><form method="post" action="{{ url_for('delete_transaction', transaction_id=txn.id) }}" onsubmit="return confirm('Delete this transaction?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="delete-button" type="submit" aria-label="Delete {{ txn.title }}">Delete</button></form></td>
           </tr>
         {% endfor %}
         </tbody>

@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Sign up' if signup else 'Sign in' }} · Student Expense Manager{% endblock %}
+{% block content %}
+<section class="account-card">
+  <p class="eyebrow">STUDENT EXPENSE MANAGER</p>
+  <h1>{{ 'Create your account' if signup else 'Welcome back' }}</h1>
+  <p class="muted">{{ 'Track your spending and set your first monthly budget.' if signup else 'Sign in to view your budget and transactions.' }}</p>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Email address
+      <input type="email" name="email" maxlength="254" autocomplete="email" value="{{ request.form.get('email','') }}" required>
+    </label>
+    <label>Password
+      <input type="password" name="password" minlength="10" maxlength="128" autocomplete="{{ 'new-password' if signup else 'current-password' }}" required>
+    </label>
+    {% if signup %}
+    <small>Use at least 10 characters.</small>
+    <label>Confirm password
+      <input type="password" name="confirm" autocomplete="new-password" required>
+    </label>
+    {% endif %}
+    <button class="button button-primary">{{ 'Create account' if signup else 'Sign in' }}</button>
+  </form>
+  {% if signup %}Already registered? <a href="{{ url_for('login') }}">Sign in</a>
+  {% else %}New here? <a href="{{ url_for('signup') }}">Create an account</a>{% endif %}
+</section>
+{% endblock %}

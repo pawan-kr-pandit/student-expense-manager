@@ -58,3 +58,14 @@ def save_budget(conn, user_id, month, amount):
             index_elements=["user_id", "month"], set_={"amount": stmt.excluded.amount}
         )
     )
+
+# A dated balance replaces earlier snapshots for the same named account.
+snapshots = sa.Table(
+    "account_snapshots", schema,
+    sa.Column("id", sa.Integer, primary_key=True),
+    sa.Column("user_id", sa.ForeignKey("users.id"), nullable=False, index=True),
+    sa.Column("name", sa.String(48), nullable=False),
+    sa.Column("kind", sa.String(10), nullable=False),
+    sa.Column("day", sa.String(10), nullable=False),
+    sa.Column("amount", sa.Numeric(14, 2), nullable=False),
+)

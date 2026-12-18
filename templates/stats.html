@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Stats{% endblock %}
+{% block content %}
+<header class="split"><h1>Stats</h1><form><input aria-label="Month" name="month" type="month" value="{{ month }}" onchange="this.form.submit()"></form></header>
+<section class="summary">{% for label,value in [('Income',income),('Spent',expenses),('Balance',balance)] %}<div>{{ label }}<strong>₹{{ '%.2f'|format(value) }}</strong></div>{% endfor %}</section>
+<h2>Spending by category</h2>
+{% for row in category_rows %}
+<div class="line"><span>{{ row.category }}<progress max="{{ expenses }}" value="{{ row.total }}"></progress></span>₹{{ '%.2f'|format(row.total) }}</div>
+{% else %}<p class="empty-state">No expenses this month.</p>{% endfor %}
+<a class="button button-primary spaced" href="/export?month={{ month }}">Export month CSV</a>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% from "icons.html" import icon %}
+<nav class="dock" aria-label="Main">
+{% for endpoint,label,path in [
+('dashboard','Home','M3 10L12 2L21 10V21H3Z M9 17H15'),
+('stats','Stats','M3 20V12H7V20Z M10 20V3H14V20Z M17 20V8H21V20Z'),
+('report','Report','M5 2H14L20 8V22H5Z M14 2V8H20 M9 12H16 M9 16H16'),
+('settings','Settings','M3 6H9M13 6H21M3 12H14M18 12H21M3 18H5M9 18H21 M9 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M14 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M5 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0')] %}
+<a href="{{ url_for(endpoint, month=month) if month and endpoint in ('dashboard','stats') else url_for(endpoint) }}" {% if request.endpoint==endpoint %}aria-current="page"{% endif %}>{{ icon(path) }}{{ label }}</a>
+{% endfor %}
+</nav>

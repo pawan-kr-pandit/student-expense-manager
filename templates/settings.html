@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<section class="prefs">
+<h1>Settings</h1>
+<div class="tiles">
+{% for key,label,path in [
+('config','Configurations','M3 6H21M3 12H21M3 18H21M7 4V8M16 10V14M10 16V20'),
+('accounts','Accounts','M2 8L12 2L22 8Z M5 10V19M10 10V19M14 10V19M19 10V19M2 21H22'),
+('categories','Categories','M3 3H10V10H3Z M14 14H21V21H14Z M14 6a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0 M3 17a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0'),
+('backup','Backup','M12 2V15M7 10L12 15L17 10M3 16V21H21V16'),
+('bookmark','Bookmark','M5 3H19V22L12 17L5 22Z'),
+('help','Need Help?','M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M9 9a3 3 0 1 1 4 3L12 14M12 17h.1'),
+('rate','Rate Us','M12 2L15 9L22 9L17 14L19 22L12 18L5 22L7 14L2 9L9 9Z'),
+('invite','Invite Friends','M5 13V21H19V13M12 15V2M7 7L12 2L17 7'),
+('profile','Profile','M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0 M9 9a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M5 19Q12 11 19 19')] %}
+<button data-open="{{ key }}">{{ icon(path) }}{{ label }}</button>
+{% endfor %}
+<button id="theme" role="switch" aria-checked="false"><i></i>Dark Mode</button>
+<form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<button>{{ icon('M11 3H4V21H11M10 12H22M17 7L22 12L17 17') }}Logout</button></form>
+</div>
+<dialog id="options">
+<form method="dialog"><button class="button button-outline">Close</button></form>
+<section id="accounts"><h2>Account balance</h2>
+<p>Use the same name and type to update a balance. Enter the full amount on that date.</p>
+<form class="stack" method="post" action="/accounts">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Account name<input name="name" maxlength="48" placeholder="Cash, savings or loan" required></label>
+<label>Type<select name="kind"><option value="asset">Asset</option><option value="liability">Liability</option></select></label>
+<label>Balance (₹)<input type="number" name="amount" step=".01" min="0" max="1000000000" required></label>
+<label>As of<input type="date" name="day" value="{{ today }}" required></label>
+<button class="button button-primary">Save balance</button></form></section>
+<section id="config"><h2>Configurations</h2><p>Amounts are in INR. Set your spending limit for each month.</p><a href="/#budget-amount">Edit monthly budget</a></section>
+<section id="categories"><h2>Transaction categories</h2><p>{{ categories|join(' · ') }}</p><a href="/stats">View category spending</a></section>
+<section id="backup"><h2>Backup</h2><p>Download all your transactions, monthly budgets and account balances. Keep this file private.</p><a href="/backup">Download JSON</a></section>
+<section id="bookmark" data-owner="{{ g.user.id }}"><h2>Bookmark a month</h2><p>Save a shortcut on this device.</p><input type="month" aria-label="Month" id="saved-month" value="{{ today[:7] }}"><button class="button button-primary" id="save-month">Save</button><p><a id="shortcut"></a></p></section>
+<section id="help"><h2>Need help?</h2><p>Use Home for daily entries, Stats for spending trends and Accounts for savings or loans. Balances are manual and independent of daily transactions.</p><p>Reconnect before entering data. Check Home before retrying an interrupted entry.</p></section>
+<section id="rate"><h2>Rate Us</h2><p>Like this project? Give it a star on GitHub.</p><a href="https://github.com/pawan-kr-pandit/student-expense-manager" target="_blank" rel="noopener">Open GitHub</a></section>
+<section id="invite"><h2>Invite friends</h2><p>Share this signup link</p><input aria-label="Signup link" readonly value="{{ url_for('signup',_external=True) }}" onclick="this.select()"><button class="button button-primary" id="share">Share link</button></section>
+<section id="profile"><h2>Profile</h2><p>{{ g.user.email }}</p><a href="/report">View my reports</a></section>
+</dialog>
+<div class="install-row"><button id="install" class="button button-outline">Install App</button></div>
+</section>
+<script src="/static/settings.js" defer></script>
+{% endblock %}

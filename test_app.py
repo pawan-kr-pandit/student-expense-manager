@@ -121,6 +121,27 @@ class ExpenseTests(unittest.TestCase):
         )
         self.assertEqual(self.client.get("/").location, "/login")
 
+    def test_mobile_reports(self):
+        self.assertIn("Logout", self.client.get("/settings").text)
+        self.assertNotIn("Sign out", self.client.get("/").text)
+        self.add("expense", "Meal", "50")
+        self.assertIn("Food", self.client.get("/stats?month=2026-04").text)
+        for day, kind, amount in [("2025-01-01","asset","100"),
+                                  ("2026-01-01","asset","200"),
+                                  ("2026-01-02","liability","30")]:
+            self.post("/accounts", dict(name=kind+" demo", kind=kind, day=day, amount=amount))
+        self.assertIn("₹170.00", self.client.get("/report").text)
+        self.assertIn("₹100.00", self.client.get("/report?year=2025").text)
+        self.assertIn("asset demo", self.client.get("/backup").text)
+        self.post("/logout")
+        self.signup("second@example.org")
+        self.post("/accounts/2/remove")
+        for path in ("/report","/backup"):
+            self.assertNotIn("asset demo", self.client.get(path).text)
+        self.post("/logout")
+        self.post("/login", dict(email="one@example.org", password=self.password))
+        self.assertIn("₹170.00", self.client.get("/report").text)
+
     def test_import(self):
         path = self.folder / "expenses.db"
         db = sqlite3.connect(path)

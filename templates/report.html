@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Account Reports{% endblock %}
+{% block content %}
+<header class="split"><h1>Account Reports</h1>
+<form><select name="year" aria-label="Report year" onchange="this.form.submit()">
+<option value="">All Years</option>{% for y in years %}<option {{ 'selected' if year==y }}>{{ y }}</option>{% endfor %}
+</select></form></header>
+<section class="summary">
+{% for label,value in [('Assets',assets),('Liabilities',debts),('Total',assets-debts)] %}
+<div>{{ label }}<strong>₹{{ '%.2f'|format(value) }}</strong></div>
+{% endfor %}
+</section>
+<p class="muted">Latest balance per account {{ 'through ' ~ year if year else 'across all years' }}. Total = assets − liabilities.</p>
+{% for row in accounts %}
+<div class="line"><span>{{ row.name }}<small>{{ row.kind|title }} · {{ row.day }}</small></span>
+<b>₹{{ '%.2f'|format(row.amount) }}</b>
+<form method="post" action="{{ url_for('remove_balance',item=row.id) }}" onsubmit="return confirm('Remove this snapshot? An earlier balance may reappear.')">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="delete-button">Remove</button></form></div>
+{% else %}<div class="empty-state"><h2>No account balances yet</h2><p>Add a bank balance, cash or a loan to see your total.</p></div>{% endfor %}
+<a class="button button-primary spaced" href="/settings#accounts">+ Add balance</a>
+<h2>Monthly cash flow</h2>
+{% for m,v in months.items() %}
+<a class="line" href="/?month={{ m }}"><span>{{ m }}<small>Income ₹{{ '%.2f'|format(v.income) }} · Spent ₹{{ '%.2f'|format(v.expense) }}</small></span><b>₹{{ '%.2f'|format(v.income-v.expense) }}</b></a>
+{% else %}<p class="empty-state">Add income or expenses on Home to see monthly totals.</p>{% endfor %}
+{% endblock %}

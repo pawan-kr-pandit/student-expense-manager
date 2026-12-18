@@ -26,7 +26,7 @@ from flask import (
 from flask_wtf.csrf import CSRFProtect
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.middleware.proxy_fix import ProxyFix
-from storage import make_engine, schema, users, entries, budgets, save_budget
+from storage import make_engine, schema, users, entries, budgets, save_budget, snapshots
 
 load_dotenv()
 app = Flask(__name__)
@@ -187,7 +187,81 @@ def month_rows():
     return month, query
 
 
+@app.get("/settings")
+def settings():
+    return render_template("settings.html", categories=CATEGORIES, today=date.today().isoformat())
+
+
+@app.post("/accounts")
+def account_balance():
+    name = request.form.get("name", "").strip()
+    kind = request.form.get("kind")
+    day = request.form.get("day", "")
+    amount = parse_amount(request.form.get("amount", ""), True)
+    try:
+        valid = date.fromisoformat(day).isoformat() == day
+    except ValueError:
+        valid = False
+    if (not valid or not 1 <= len(name) <= 48 or "\x00" in name
+            or amount is None or kind not in ("asset", "liability")):
+        flash("Check the balance, date and account name.", "error")
+        return redirect(url_for("settings"))
+    with engine.begin() as conn:
+        conn.execute(snapshots.insert().values(
+            user_id=g.user.id, name=name, kind=kind, day=day, amount=amount))
+    return redirect(url_for("report"))
+
+
+@app.post("/accounts/<int:item>/remove")
+def remove_balance(item):
+    with engine.begin() as conn:
+        conn.execute(snapshots.delete().where(
+            snapshots.c.user_id == g.user.id, snapshots.c.id == item))
+    return redirect(url_for("report"))
+
+
+@app.get("/report")
+def report():
+    period = sa.func.substr(entries.c.txn_date, 1, 7)
+    with engine.connect() as conn:
+        balances = conn.execute(sa.select(snapshots).where(
+            snapshots.c.user_id == g.user.id
+        ).order_by(snapshots.c.day.desc(), snapshots.c.id.desc())).all()
+        flow = conn.execute(sa.select(period, entries.c.kind, sa.func.sum(entries.c.amount))
+            .where(entries.c.user_id == g.user.id)
+            .group_by(period, entries.c.kind).order_by(period.desc())).all()
+    years = sorted({r.day[:4] for r in balances} | {m[:4] for m, _, _ in flow}, reverse=True)
+    year = request.args.get("year", "")
+    if year not in years:
+        year = ""
+    latest = {}
+    for row in balances:
+        if not year or row.day[:4] <= year:
+            latest.setdefault((row.kind, row.name.casefold()), row)
+    assets = sum(r.amount for r in latest.values() if r.kind == "asset")
+    debts = sum(r.amount for r in latest.values() if r.kind == "liability")
+    months = {}
+    for month, kind, amount in flow:
+        if month.startswith(year):
+            months.setdefault(month, {"income": 0, "expense": 0})[kind] = amount
+    return render_template("report.html", years=years, year=year, accounts=latest.values(),
+                           assets=assets, debts=debts, months=months)
+
+
+@app.get("/backup")
+def backup():
+    import json
+    data = {}
+    with engine.connect() as conn:
+        for table in (entries, budgets, snapshots):
+            rows = conn.execute(sa.select(table).where(table.c.user_id == g.user.id))
+            data[table.name] = [dict(row) for row in rows.mappings()]
+    return Response(json.dumps(data, default=str), mimetype="application/json",
+                    headers={"Content-Disposition": "attachment; filename=expenses.json"})
+
+
 @app.get("/")
+@app.get("/stats", endpoint="stats")
 def dashboard():
     month, query = month_rows()
     with engine.connect() as conn:
@@ -215,7 +289,7 @@ def dashboard():
         for k, v in sorted(totals.items(), key=lambda item: -item[1])
     ]
     return render_template(
-        "index.html",
+        "stats.html" if request.endpoint == "stats" else "index.html",
         month=month,
         transactions=rows[:8],
         income=income,

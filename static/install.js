@@ -1,6 +1,7 @@
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/service-worker.js').catch(console.warn);
 }
+if (document.getElementById("install")) {
 const install = document.getElementById('install');
 const tips = document.getElementById('install-tips');
 let pending;
@@ -26,3 +27,4 @@ install.addEventListener('click', async () => {
     tips.showModal();
   }
 });
+}

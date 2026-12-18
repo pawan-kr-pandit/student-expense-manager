@@ -4,13 +4,26 @@
 
 <style>
 .dashboard-shell{--dash-green:#087b60;--dash-muted:#64748b;--dash-surface:var(--surface,#fff);--dash-border:var(--line);max-width:1180px;margin:auto}
-.dashboard-shell .page-heading{align-items:center;margin-bottom:22px;gap:16px}
+.dashboard-shell .page-heading{flex-flow:row wrap;align-items:center;gap:8px;margin-bottom:16px}
+.dashboard-shell .page-heading h1{margin:0}
+.dashboard-shell .month-picker{width:auto;max-width:100%;gap:6px;align-items:center}
+.dashboard-shell .month-picker input{width:175px;min-height:44px;padding:8px;font-size:14px}
+.dashboard-shell .month-picker button{min-height:44px}
+.dashboard-shell .period-button{
+  display:flex;align-items:center;gap:8px;padding:0 12px;
+  border:1px solid var(--line);border-radius:13px;background:var(--surface);
+  color:var(--ink);font:700 13px 'DM Sans',sans-serif;cursor:pointer;
+  box-shadow:0 2px 5px #172c4208;font-variant-numeric:tabular-nums
+}
+.dashboard-shell .period-button svg{color:var(--accent)}
+.dashboard-shell .period-button:hover{border-color:var(--accent)}
+.dashboard-shell .period-button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.dashboard-shell .month-picker [hidden]{display:none}
+.dashboard-shell .month-picker{position:relative}
+.dashboard-shell .month-picker.enhanced input{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
+@media(max-width:360px){.dashboard-shell .period-button{padding:0 9px;gap:6px}.dashboard-shell .page-heading h1{font-size:25px}}
 .dashboard-shell .eyebrow{color:var(--dash-muted);letter-spacing:1.5px;font-size:10px;margin-bottom:5px}
 .dashboard-shell h1{font-size:clamp(28px,6vw,36px);line-height:1.13;letter-spacing:-1.3px;margin:0 0 6px}
-.dashboard-shell .heading-copy .muted{font-size:13px;line-height:1.5}
-.dashboard-shell .month-picker{gap:8px;flex-wrap:nowrap}
-.dashboard-shell .month-picker input{min-height:44px;border-radius:12px;font-weight:600;font-size:14px;padding:10px 12px}
-.dashboard-shell .month-picker .button{min-height:44px;border-radius:12px;padding:10px 16px;background:#153b31}
 .dashboard-shell .stats-grid{grid-template-columns:1.25fr 1fr 1fr;gap:12px;margin-bottom:22px;align-items:stretch}
 .dashboard-shell .stat-card{border-radius:19px;padding:18px;box-shadow:0 5px 18px #172c4210;min-width:0}
 .dashboard-shell .balance-card{position:relative;isolation:isolate;overflow:hidden;grid-row:span 2;display:flex;flex-direction:column;justify-content:center;min-height:216px;background:linear-gradient(135deg,#103d32,#08765b);border:0;padding:24px;color:#fff}
@@ -62,11 +75,6 @@
 @media(max-width:900px){.dashboard-shell .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-shell .balance-card{grid-column:1/-1;grid-row:auto;min-height:153px}.dashboard-shell .budget-summary{grid-column:1/-1}}
 @media(max-width:560px){
  .container:has(.dashboard-shell){padding:20px 14px 26px}
- .dashboard-shell .page-heading{align-items:flex-start;gap:13px;margin-bottom:16px}
- .dashboard-shell .heading-copy .muted{font-size:12px}
- .dashboard-shell .month-picker{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto}
- .dashboard-shell .month-picker label{grid-column:1/-1;font-size:11px;margin-bottom:-3px}
- .dashboard-shell .month-picker input{width:100%;font-size:15px}
  .dashboard-shell .stats-grid{gap:10px;margin-bottom:12px}
  .dashboard-shell .stat-card{padding:13px;border-radius:16px}
  .dashboard-shell .balance-card{padding:19px;min-height:145px}
@@ -90,10 +98,16 @@
   <div class="heading-copy">
     <p class="eyebrow">PERSONAL FINANCE</p>
     <h1>Overview</h1>
-    <p class="muted">Manage your money, one day at a time.</p>
   </div>
   <form class="month-picker" method="get" action="{{ url_for('dashboard') }}">
-    <label for="month">Statement month</label>
+    <label class="sr-only" for="month">Statement month</label>
+    <button class="period-button" type="button" hidden>
+      <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h3"/>
+      </svg>
+      <span></span>
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m4 6 4 4 4-4"/></svg>
+    </button>
     <input id="month" type="month" name="month" value="{{ month }}" required>
     <button class="button button-dark" type="submit">View</button>
   </form>
@@ -238,6 +252,39 @@
 </div>
 {% endblock %}
 {% block scripts %}
+<script>
+(() => {
+  const month = document.getElementById('month');
+  if (month.type !== 'month' || !month.showPicker || !month.valueAsDate) return;
+  const form = month.form;
+  const picker = form.querySelector('.period-button');
+  const view = form.querySelector('[type="submit"]');
+  const label = month.valueAsDate.toLocaleDateString('en-GB', {
+    month: 'short', year: 'numeric', timeZone: 'UTC'
+  });
+  picker.querySelector('span').textContent = label;
+  picker.setAttribute('aria-label', 'Change statement month, ' + label);
+  form.classList.add('enhanced');
+  month.tabIndex = -1;
+  view.hidden = true;
+  picker.hidden = false;
+  picker.addEventListener('click', () => {
+    try {
+      month.showPicker();
+    } catch {
+      form.classList.remove('enhanced');
+      picker.hidden = true;
+      view.hidden = false;
+      month.removeAttribute('tabindex');
+      month.focus();
+    }
+  });
+  month.addEventListener('change', () => {
+    if (!month.value) month.value = month.defaultValue;
+    if (!picker.hidden && month.value !== month.defaultValue) form.requestSubmit();
+  });
+})();
+</script>
 {% if category_rows %}
 <script>
   const chartLabels = {{ category_rows | map(attribute='category') | list | tojson }};

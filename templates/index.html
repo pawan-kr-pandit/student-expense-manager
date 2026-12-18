@@ -1,52 +1,152 @@
 {% extends "base.html" %}
 {% block title %}Dashboard | Student Expense Manager{% endblock %}
 {% block content %}
+
+<style>
+.dashboard-shell{--dash-green:#087b60;--dash-muted:#64748b;--dash-surface:var(--surface,#fff);--dash-border:var(--line);max-width:1180px;margin:auto}
+.dashboard-shell .page-heading{align-items:center;margin-bottom:22px;gap:16px}
+.dashboard-shell .eyebrow{color:var(--dash-muted);letter-spacing:1.5px;font-size:10px;margin-bottom:5px}
+.dashboard-shell h1{font-size:clamp(28px,6vw,36px);line-height:1.13;letter-spacing:-1.3px;margin:0 0 6px}
+.dashboard-shell .heading-copy .muted{font-size:13px;line-height:1.5}
+.dashboard-shell .month-picker{gap:8px;flex-wrap:nowrap}
+.dashboard-shell .month-picker input{min-height:44px;border-radius:12px;font-weight:600;font-size:14px;padding:10px 12px}
+.dashboard-shell .month-picker .button{min-height:44px;border-radius:12px;padding:10px 16px;background:#153b31}
+.dashboard-shell .stats-grid{grid-template-columns:1.25fr 1fr 1fr;gap:12px;margin-bottom:22px;align-items:stretch}
+.dashboard-shell .stat-card{border-radius:19px;padding:18px;box-shadow:0 5px 18px #172c4210;min-width:0}
+.dashboard-shell .balance-card{position:relative;isolation:isolate;overflow:hidden;grid-row:span 2;display:flex;flex-direction:column;justify-content:center;min-height:216px;background:linear-gradient(135deg,#103d32,#08765b);border:0;padding:24px;color:#fff}
+.dashboard-shell .balance-card:before,.dashboard-shell .balance-card:after{content:"";position:absolute;border:1px solid #ffffff20;border-radius:50%;width:230px;height:230px;right:-88px;top:-115px;z-index:-1;pointer-events:none}
+.dashboard-shell .balance-card:after{width:280px;height:280px;right:-110px;top:-136px}
+.dashboard-shell .balance-card .stat-top{font-size:13px;color:#d6f4e9}
+.dashboard-shell .balance-card .stat-value{font-size:clamp(28px,4.4vw,43px);letter-spacing:-1.4px;margin:13px 0 7px;line-height:1.12}
+.dashboard-shell .balance-card .stat-note{color:#d2eee4;font-size:12px}
+.dashboard-shell .stat-top{font-size:12px;color:var(--dash-muted);font-weight:700;gap:5px}
+.dashboard-shell .stat-icon{width:34px;height:34px;flex:0 0 34px;border-radius:11px;font-size:18px}
+.dashboard-shell .balance-card .stat-icon{background:#ffffff24;color:#fff}
+.dashboard-shell .stat-value{font-size:clamp(18px,2.3vw,25px);font-variant-numeric:tabular-nums;letter-spacing:-.65px;margin:10px 0 5px;line-height:1.2}
+.dashboard-shell .stat-note{font-size:11px;line-height:1.45;color:var(--dash-muted)}
+.dashboard-shell .budget-summary{grid-column:span 2;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 18px;align-items:center}
+.dashboard-shell .budget-summary .stat-value{margin:5px 0 0}
+.dashboard-shell .budget-summary .budget-meter{text-align:right}
+.dashboard-shell .budget-summary .progress-track{margin:8px 0 5px;height:7px}
+.dashboard-shell .budget-summary .budget-caption{font-size:11px;color:var(--dash-muted);margin:0}
+.dashboard-shell .quick-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:24px}
+.dashboard-shell .quick-action{min-width:0;display:flex;align-items:center;gap:10px;padding:13px;border:1px solid var(--dash-border);border-radius:14px;color:var(--ink);background:var(--dash-surface);text-decoration:none;font-weight:700;min-height:54px}
+.dashboard-shell .quick-action .action-icon{display:grid;place-items:center;flex:0 0 32px;height:32px;border-radius:10px;background:#e4f5ed;color:#087b60;font-size:20px;font-weight:700}
+.dashboard-shell .quick-action .action-arrow{margin-left:auto;color:var(--dash-muted)}
+.dashboard-shell .quick-action:focus-visible,.dashboard-shell .type-toggle input:focus-visible+span{outline:3px solid #45b596;outline-offset:2px}
+.dashboard-shell .content-grid{gap:16px;align-items:start;margin-bottom:16px}
+.dashboard-shell .panel{border-radius:19px;padding:21px;background:var(--dash-surface);box-shadow:0 5px 18px #172c4209;scroll-margin-top:18px}
+.dashboard-shell .panel-heading{margin-bottom:18px}
+.dashboard-shell h2{font-size:19px;line-height:1.3}
+.dashboard-shell .form-grid{gap:13px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.dashboard-shell .field>label{font-size:12px;color:var(--dash-muted)}
+.dashboard-shell input,.dashboard-shell select{border-radius:11px;min-height:46px;font-size:16px}
+.dashboard-shell .type-toggle span{border-radius:10px;min-height:44px;display:flex;align-items:center;justify-content:center;gap:5px}
+.dashboard-shell .type-toggle input[value="expense"]:checked+span{color:#b13d49;background:#fff0f1;border-color:#f4c8ce}
+.dashboard-shell .type-toggle input[value="income"]:checked+span{color:#087b60;background:#e7f7ef;border-color:#b8e5ce}
+.dashboard-shell .form-grid>button.full{grid-column:1/-1;border-radius:12px;min-height:48px;font-size:14px;background:#087b60}
+.dashboard-shell .budget-form input{border-radius:0}
+.dashboard-shell .budget-form button{min-height:46px}
+.dashboard-shell .transaction-heading{align-items:center;flex-direction:row;flex-wrap:wrap}
+.dashboard-shell .transaction-title{font-size:13px}
+.dashboard-shell .transaction-heading .button{min-height:40px}
+.dashboard-shell .chart-wrap{height:205px}
+.container:has(.dashboard-shell)~.dock a{min-height:48px;gap:4px}
+.container:has(.dashboard-shell)~.dock a[aria-current="page"]{color:var(--accent)}
+.container:has(.dashboard-shell)~.dock a[aria-current="page"] svg{background:#087b6015;box-sizing:content-box;padding:5px 15px;border-radius:16px;margin-top:-5px}
+.dark .dashboard-shell{--dash-muted:#b4becb}
+.dark .dashboard-shell .balance-card .stat-top,.dark .dashboard-shell .balance-card .stat-note{color:#d6f4e9}
+.dark .dashboard-shell .type-toggle input[value="expense"]:checked+span{background:#442831;color:#ffb1bb;border-color:#784350}
+.dark .dashboard-shell .type-toggle input[value="income"]:checked+span{background:#163d30;color:#a3edcb;border-color:#286b55}
+.dark .dashboard-shell .quick-action .action-icon{background:#173f34;color:#9ce7c7}
+@media(max-width:900px){.dashboard-shell .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-shell .balance-card{grid-column:1/-1;grid-row:auto;min-height:153px}.dashboard-shell .budget-summary{grid-column:1/-1}}
+@media(max-width:560px){
+ .container:has(.dashboard-shell){padding:20px 14px 26px}
+ .dashboard-shell .page-heading{align-items:flex-start;gap:13px;margin-bottom:16px}
+ .dashboard-shell .heading-copy .muted{font-size:12px}
+ .dashboard-shell .month-picker{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto}
+ .dashboard-shell .month-picker label{grid-column:1/-1;font-size:11px;margin-bottom:-3px}
+ .dashboard-shell .month-picker input{width:100%;font-size:15px}
+ .dashboard-shell .stats-grid{gap:10px;margin-bottom:12px}
+ .dashboard-shell .stat-card{padding:13px;border-radius:16px}
+ .dashboard-shell .balance-card{padding:19px;min-height:145px}
+ .dashboard-shell .balance-card .stat-value{font-size:clamp(25px,8vw,36px);margin:12px 0 6px}
+ .dashboard-shell .stat-value{font-size:clamp(16px,5.2vw,23px)}
+ .dashboard-shell .stat-top{font-size:11px}
+ .dashboard-shell .stat-icon{width:29px;height:29px;flex-basis:29px;font-size:16px}
+ .dashboard-shell .budget-summary .stat-value{font-size:20px}
+ .dashboard-shell .quick-actions{gap:8px;margin-bottom:16px}
+ .dashboard-shell .quick-action{padding:9px;gap:7px;font-size:12px}
+ .dashboard-shell .quick-action .action-icon{flex-basis:28px;height:28px}
+ .dashboard-shell .panel{padding:16px;border-radius:16px}
+ .dashboard-shell .form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .dashboard-shell .form-grid .field.full{grid-column:1/-1}
+}
+@media(max-width:350px){.dashboard-shell .form-grid{grid-template-columns:1fr}.dashboard-shell .quick-action .action-arrow{display:none}.dashboard-shell .budget-summary{grid-template-columns:1fr}.dashboard-shell .budget-summary .budget-meter{text-align:left}}
+@media(prefers-reduced-motion:reduce){.dashboard-shell *{scroll-behavior:auto!important;transition:none!important}}
+</style>
+<div class="dashboard-shell">
 <section class="page-heading">
-  <div>
-    <p class="eyebrow">YOUR MONEY, AT A GLANCE</p>
-    <h1>Dashboard</h1>
-    <p class="muted">Track your monthly money without the guesswork.</p>
+  <div class="heading-copy">
+    <p class="eyebrow">PERSONAL FINANCE</p>
+    <h1>Overview</h1>
+    <p class="muted">Manage your money, one day at a time.</p>
   </div>
   <form class="month-picker" method="get" action="{{ url_for('dashboard') }}">
-    <label for="month">Select month</label>
+    <label for="month">Statement month</label>
     <input id="month" type="month" name="month" value="{{ month }}" required>
     <button class="button button-dark" type="submit">View</button>
   </form>
 </section>
 
-<section class="stats-grid">
+<section class="stats-grid" aria-label="Monthly overview">
   <article class="stat-card balance-card">
-    <div class="stat-top"><span>Remaining balance</span><span class="stat-icon">₹</span></div>
-    <p class="stat-value">₹{{ '%.2f'|format(balance) }}</p>
-    <p class="stat-note">Income minus expenses</p>
+    <div class="stat-top"><span>Available balance</span><span class="stat-icon" aria-hidden="true">₹</span></div>
+    <p class="stat-value">₹{{ '{:,.2f}'.format(balance) }}</p>
+    <p class="stat-note">Income minus expenses for this month</p>
   </article>
   <article class="stat-card">
-    <div class="stat-top"><span>Total income</span><span class="stat-icon green">↗</span></div>
-    <p class="stat-value">₹{{ '%.2f'|format(income) }}</p>
-    <p class="stat-note">Money received this month</p>
+    <div class="stat-top"><span>+ Income</span><span class="stat-icon green" aria-hidden="true">↗</span></div>
+    <p class="stat-value">₹{{ '{:,.2f}'.format(income) }}</p>
+    <p class="stat-note">Money received</p>
   </article>
   <article class="stat-card">
-    <div class="stat-top"><span>Total expenses</span><span class="stat-icon red">↘</span></div>
-    <p class="stat-value">₹{{ '%.2f'|format(expenses) }}</p>
-    <p class="stat-note">Money spent this month</p>
+    <div class="stat-top"><span>Expenses</span><span class="stat-icon red" aria-hidden="true">↘</span></div>
+    <p class="stat-value">₹{{ '{:,.2f}'.format(expenses) }}</p>
+    <p class="stat-note">Money spent</p>
   </article>
-  <article class="stat-card">
-    <div class="stat-top"><span>Budget left</span><span class="stat-icon purple">◎</span></div>
-    <p class="stat-value">{% if budget > 0 %}₹{{ '%.2f'|format(budget_left) }}{% else %}Not set{% endif %}</p>
-    <p class="stat-note">{% if budget > 0 %}Of ₹{{ '%.2f'|format(budget) }} monthly budget{% else %}Set a budget below{% endif %}</p>
+  <article class="stat-card budget-summary">
+    <div>
+      <div class="stat-top"><span>Budget remaining</span></div>
+      <p class="stat-value">{% if budget > 0 %}₹{{ '{:,.2f}'.format(budget_left) }}{% else %}Not set{% endif %}</p>
+    </div>
+    <div class="budget-meter">
+      {% if budget > 0 %}
+        {% set used = expenses / budget * 100 %}
+        <p class="budget-caption">{{ '%.0f'|format(used) }}% used</p>
+        <div class="progress-track" role="progressbar" aria-label="Budget used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ [used, 100]|min|round|int }}"><div class="progress-fill {% if used >= 100 %}over{% elif used >= 80 %}near{% endif %}" style="width: {{ [used, 100]|min }}%"></div></div>
+        <p class="budget-caption">of ₹{{ '{:,.2f}'.format(budget) }}</p>
+      {% else %}
+        <a href="#monthly-budget" class="button button-outline">Set budget</a>
+      {% endif %}
+    </div>
   </article>
 </section>
+<div class="quick-actions" aria-label="Quick actions">
+  <a class="quick-action" href="#add-transaction"><span class="action-icon" aria-hidden="true">+</span>Add transaction<span class="action-arrow" aria-hidden="true">›</span></a>
+  <a class="quick-action" href="{{ url_for('stats', month=month) }}"><span class="action-icon" aria-hidden="true">↗</span>View insights<span class="action-arrow" aria-hidden="true">›</span></a>
+</div>
 
 <section class="content-grid">
-  <article class="panel">
+  <article class="panel" id="add-transaction">
     <div class="panel-heading">
-      <div><p class="eyebrow">KEEP IT UPDATED</p><h2>Add a transaction</h2></div>
+      <div><p class="eyebrow">NEW ENTRY</p><h2>Add transaction</h2></div>
     </div>
     <form method="post" action="{{ url_for('add_transaction') }}" class="form-grid"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="field full">
         <label>Transaction type</label>
         <div class="type-toggle">
-          <label><input type="radio" name="kind" value="expense" checked><span>Expense</span></label>
+          <label><input type="radio" name="kind" value="expense" checked><span>− Expense</span></label>
           <label><input type="radio" name="kind" value="income"><span>Income</span></label>
         </div>
       </div>
@@ -90,7 +190,7 @@
     {% else %}
       <div class="empty-chart"><div class="empty-icon">◔</div><h3>No expenses yet</h3><p>Add an expense to see your spending chart.</p></div>
     {% endif %}
-    <div class="budget-box">
+    <div class="budget-box" id="monthly-budget">
       <h3>Monthly budget</h3>
       <form method="post" action="{{ url_for('set_budget') }}" class="budget-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="month" value="{{ month }}">
@@ -110,7 +210,7 @@
 
 <section class="panel transactions-panel">
   <div class="panel-heading transaction-heading">
-    <div><p class="eyebrow">YOUR RECORDS</p><h2>Recent transactions</h2></div>
+    <div><p class="eyebrow">ACTIVITY</p><h2>Recent transactions</h2></div>
     <a class="button button-outline" href="{{ url_for('export_csv', month=month) }}">↓ Export CSV</a>
   </div>
   {% if transactions %}
@@ -135,6 +235,7 @@
     <div class="empty-state"><div class="empty-icon">＋</div><h3>No transactions for this month</h3><p>Add your first income or expense using the form above.</p></div>
   {% endif %}
 </section>
+</div>
 {% endblock %}
 {% block scripts %}
 {% if category_rows %}

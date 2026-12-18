@@ -102,3 +102,27 @@ footer{text-align:center;border-top:1px solid var(--line);padding:22px;color:#98
 .account-card small{margin-top:-12px;color:#506253}
 .account-card button{font-size:15px}
 @media(max-width:500px){.topbar{gap:10px}.brand-mark{flex-shrink:0}.brand{font-size:14px}}
+
+.topbar{gap:12px}
+.brand{margin-right:auto}
+#install{color:var(--green)}
+#install[hidden]{display:none}
+#install-tips{border:0;border-radius:18px;padding:24px;color:var(--ink);max-width:min(400px,90vw);line-height:1.55}
+#install-tips::backdrop{background:#12382d99}
+#install-tips h2{margin-bottom:15px}
+@media(display-mode:standalone){#install{display:none}}
+@media(max-width:800px){
+  .account-menu span{display:none}
+  .topbar{flex-wrap:wrap;height:auto;padding:12px 16px;gap:8px}
+  .button,.delete-button,input,select{min-height:44px}
+  input,select{font-size:16px}
+  .panel,.content-grid>*,.form-grid>*{min-width:0}
+}
+@media(max-width:520px){
+  .brand{flex-basis:100%}
+  .account-menu{margin-left:auto}
+  .form-grid{grid-template-columns:minmax(0,1fr)}
+  .form-grid .full{grid-column:1/-1}
+  .month-picker label{flex-basis:100%}
+  .account-card{margin:12px auto}
+}

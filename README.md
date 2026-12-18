@@ -79,3 +79,9 @@ Tests use temporary SQLite files by default. Set TEST_DATABASE_URL to a dedicate
 ## Author
 
 [Pawan Kr. Pandit](https://github.com/pawan-kr-pandit) · [License](LICENSE)
+
+## Install on your phone
+
+Open the deployed HTTPS site online first. Tap **Install App** to use the browser prompt or see manual steps. In iPhone Safari, use **Share → Add to Home Screen**. Launch from the new icon and sign in with the same account.
+
+Supporting browsers build the launch screen from the wallet icon and green manifest background. Installation and splash appearance vary by platform. After the service worker activates, offline navigation shows a connection message. Account data, exports and submissions are never stored in the worker cache. Reconnect and verify the dashboard before repeating an interrupted submission.

@@ -70,9 +70,14 @@ def init_db():
     click.echo("Database ready.")
 
 
+@app.get("/service-worker.js")
+def worker():
+    return app.send_static_file("service-worker.js")
+
+
 @app.before_request
 def authenticate():
-    if request.endpoint in (None, "static", "login", "signup"):
+    if request.endpoint in (None, "static", "worker", "login", "signup"):
         return
     uid = session.get("uid")
     if uid is not None:

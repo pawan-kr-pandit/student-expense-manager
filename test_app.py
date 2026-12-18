@@ -139,3 +139,26 @@ class ExpenseTests(unittest.TestCase):
         self.assertNotEqual(
             runner.invoke(args=args, input=self.password + "\n").exit_code, 0
         )
+
+
+class InstallTests(unittest.TestCase):
+    def test_public_install_assets(self):
+        import struct
+
+        client = app.app.test_client()
+        login = client.get("/login").text
+        self.assertIn('id="install"', login)
+        self.assertIn('/static/manifest.json', login)
+        with client.get("/service-worker.js") as worker:
+            self.assertEqual(worker.status_code, 200)
+            self.assertIn("javascript", worker.mimetype)
+        with client.get("/static/manifest.json") as response:
+            manifest = response.get_json()
+        self.assertEqual(manifest["display"], "standalone")
+        for icon in manifest["icons"]:
+            with client.get(icon["src"]) as response:
+                self.assertEqual(response.mimetype, "image/png")
+                w, h = struct.unpack(">II", response.data[16:24])
+                self.assertEqual(icon["sizes"], f"{w}x{h}")
+        with client.get("/static/offline.html") as response:
+            self.assertIn("Connection lost", response.text)

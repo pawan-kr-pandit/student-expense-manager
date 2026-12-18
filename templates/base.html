@@ -3,6 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#12382d">
+  <link rel="manifest" href="/static/manifest.json">
+  <link rel="apple-touch-icon" href="/static/icon-192.png">
+  <link rel="icon" href="/static/icon-192.png">
+  <script defer src="/static/install.js"></script>
   <title>{% block title %}Student Expense Manager{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   {% if g.user %}<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>{% endif %}
@@ -10,6 +15,7 @@
 <body>
   <header class="topbar">
     <a class="brand" href="{{ url_for('dashboard') }}"><span class="brand-mark">₹</span> Student Expense Manager</a>
+    <button id="install" class="button button-outline">Install App</button>
     {% if g.user %}
     <form class="account-menu" method="post" action="{{ url_for('logout') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -18,6 +24,13 @@
     </form>
     {% endif %}
   </header>
+  <dialog id="install-tips" aria-labelledby="tips-title">
+    <h2 id="tips-title">Install Student Expense Manager</h2>
+    <p>On Android, open Chrome’s menu and choose Add to Home screen or Install app.</p>
+    <p>On iPhone, open Safari and tap Share → Add to Home Screen.</p>
+    <p>On desktop, look for the install icon in Chrome or Edge’s address bar.</p>
+    <form method="dialog"><button class="button button-primary">Close</button></form>
+  </dialog>
   <main class="container">
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
